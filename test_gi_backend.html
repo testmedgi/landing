@@ -1,0 +1,71 @@
+%%[
+
+/* IMPOSTA HEADERS */
+HTTPHeader("Content-Type", "application/json")
+HTTPHeader("Access-Control-Allow-Origin", "*")
+HTTPHeader("Access-Control-Allow-Methods", "POST, OPTIONS")
+
+/* VARIABILI */
+VAR @action, @email, @nome, @cognome, @jobRole, @country
+VAR @deName, @rows, @rowCount, @row
+
+/* RECUPERA PARAMETRI */
+SET @action = RequestParameter("action")
+SET @email = RequestParameter("email")
+
+/* NOME DELLA TUA DATA EXTENSION - SOSTITUISCI CON IL TUO EXTERNAL KEY */
+SET @deName = "test_gi_form"
+
+/* ===== CHECK EMAIL ===== */
+IF @action == "check" THEN
+    
+    IF NOT Empty(@email) THEN
+        SET @rows = LookupRows(@deName, "Email", @email)
+        SET @rowCount = RowCount(@rows)
+        
+        IF @rowCount > 0 THEN
+            /* EMAIL TROVATA */
+            SET @row = Row(@rows, 1)
+            SET @nome = Field(@row, "Nome")
+            SET @cognome = Field(@row, "Cognome")
+            SET @jobRole = Field(@row, "JobRole")
+            SET @country = Field(@row, "Country")
+            
+            /* Gestisci valori null */
+            IF Empty(@nome) THEN SET @nome = "" ENDIF
+            IF Empty(@cognome) THEN SET @cognome = "" ENDIF
+            IF Empty(@jobRole) THEN SET @jobRole = "" ENDIF
+            IF Empty(@country) THEN SET @country = "" ENDIF
+            
+]%%{"exists":true,"data":{"nome":"%%=v(@nome)=%%","cognome":"%%=v(@cognome)=%%","jobRole":"%%=v(@jobRole)=%%","country":"%%=v(@country)=%%"}}%%[
+        ELSE
+            /* EMAIL NON TROVATA */
+]%%{"exists":false}%%[
+        ENDIF
+    ELSE
+]%%{"success":false,"error":"Email missing"}%%[
+    ENDIF
+
+/* ===== SUBMIT FORM ===== */
+ELSEIF @action == "submit" THEN
+    
+    SET @nome = RequestParameter("nome")
+    SET @cognome = RequestParameter("cognome")
+    SET @jobRole = RequestParameter("jobRole")
+    SET @country = RequestParameter("country")
+    
+    IF NOT Empty(@email) THEN
+        
+        /* INSERISCI O AGGIORNA */
+        UpsertDE(@deName, 1, "Email", @email, "Nome", @nome, "Cognome", @cognome, "JobRole", @jobRole, "Country", @country)
+        
+]%%{"success":true}%%[
+    ELSE
+]%%{"success":false,"error":"Email required"}%%[
+    ENDIF
+
+ELSE
+]%%{"success":false,"error":"Invalid action"}%%[
+ENDIF
+
+]%%
